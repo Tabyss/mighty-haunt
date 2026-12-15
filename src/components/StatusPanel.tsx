@@ -29,7 +29,7 @@ export function StatusPanel({ state }: { state: GameState }) {
   const [cx, cy] = squareOf(state.x, state.y)
   const hasKey = !!state.keys[key(cx, cy)]
   return (
-    <div className="pointer-events-none absolute top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 rounded-lg border-3 border-dim bg-black/75 p-2 max-md:top-[calc(3.2rem+env(safe-area-inset-top,0px))] md:p-2.5">
+    <div className="pointer-events-none absolute top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] rounded-lg border-3 border-dim bg-black/75 p-2 md:p-2.5">
       <h1 className="text-[9px] leading-normal md:text-[12px]">{getWorld(state.seed).name(cx, cy)}</h1>
       <Pips label="HP" value={state.hp} max={state.maxHp} icon="heart" color="#fff" />
       <Pips label="LEVEL" value={level(state)} max={10} icon="star" color="#ffe66d" />

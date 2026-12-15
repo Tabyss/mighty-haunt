@@ -293,8 +293,8 @@ function drawMinimap(
     const unit = width < 500 ? 2 : 3;
     const span = (LOAD_RADIUS * 2 + 1) * SIZE;
     const size = span * unit;
-    const X = width - size - 3;
-    const Y = 3;
+    const X = width - size - 10;
+    const Y = 150;
     const [cx, cy] = squareOf(state.x, state.y);
     const startX = (cx - LOAD_RADIUS) * SIZE;
     const startY = (cy - LOAD_RADIUS) * SIZE;
