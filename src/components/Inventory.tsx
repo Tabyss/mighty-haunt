@@ -1,6 +1,7 @@
 import type { Dispatch } from "react";
-import { ITEMS } from "../game/constants";
-import type { Action, GameState, ItemId } from "../game/types";
+import { ITEMS, ITEM_IDS } from "../game/items";
+import type { Action, GameState } from "../game/types";
+import { PixelSprite } from "./PixelSprite";
 
 export function Inventory({
     bag,
@@ -11,16 +12,17 @@ export function Inventory({
 }) {
     return (
         <div className="flex flex-wrap gap-1.5">
-            {(Object.keys(ITEMS) as ItemId[])
+            {ITEM_IDS
                 .filter((item) => bag[item] > 0)
                 .map((item) => (
                     <button
                         key={item}
-                        className="btn"
+                        className="btn flex items-center gap-1.5"
                         title={ITEMS[item].description}
                         onClick={() => dispatch({ type: "useItem", item })}
                     >
-                        {ITEMS[item].name} {bag[item]}
+                        <PixelSprite name={item} color={ITEMS[item].color} className="size-5" />
+                        {bag[item]}
                     </button>
                 ))}
         </div>

@@ -25,25 +25,111 @@ function useRolling(round: number) {
   return { rolling, faces }
 }
 
+/** detects mobile/touch environment vs desktop keyboard environment */
+function useIsMobileEnv() {
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false
+    const smallViewport = window.innerWidth < 768
+    const touchPoints = (navigator.maxTouchPoints ?? 0) > 0
+    return (coarsePointer && smallViewport) || (touchPoints && smallViewport)
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mqCoarse = window.matchMedia?.('(pointer: coarse)')
+    const mqSmall = window.matchMedia?.('(max-width: 767px)')
+
+    const update = () => {
+      const coarse = mqCoarse?.matches ?? false
+      const small = mqSmall?.matches ?? window.innerWidth < 768
+      const touch = (navigator.maxTouchPoints ?? 0) > 0
+      setIsMobile((coarse && small) || (touch && small))
+    }
+
+    update()
+    mqCoarse?.addEventListener?.('change', update)
+    mqSmall?.addEventListener?.('change', update)
+    window.addEventListener('resize', update)
+    return () => {
+      mqCoarse?.removeEventListener?.('change', update)
+      mqSmall?.removeEventListener?.('change', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+
+  return isMobile
+}
+
 export function FightDialog({ fight, state, dispatch }: { fight: Fight; state: GameState; dispatch: Dispatch<Action> }) {
   const { rolling, faces } = useRolling(fight.round)
+  const isMobile = useIsMobileEnv()
   const { dice, phase } = fight
   const combat = (move: CombatMove) => () => dispatch({ type: 'combat', move })
   const playerAttacked = dice?.attacker === 'player'
 
   const over = phase === 'won' || phase === 'lost' || phase === 'fled'
+  const canPotion = !rolling && Boolean(state.bag.potion)
+
+  const keyHint = (hint: string) => (isMobile ? '' : ` ${hint}`)
+
   const actions = over
-    ? [{ label: 'Continue', onClick: combat('finish'), disabled: rolling }]
+    ? [{ label: `Continue${keyHint('[Enter]')}`, onClick: combat('finish'), disabled: rolling }]
     : phase === 'attack'
       ? [
-          { label: 'Roll to attack', onClick: combat('roll'), disabled: rolling },
-          { label: `Potion (${state.bag.potion})`, onClick: combat('potion'), disabled: rolling || !state.bag.potion },
-          { label: 'Flee', onClick: combat('run'), disabled: rolling },
+          { label: `Roll to attack${keyHint('[Enter]')}`, onClick: combat('roll'), disabled: rolling },
+          { label: `Potion (${state.bag.potion})${keyHint('[P]')}`, onClick: combat('potion'), disabled: rolling || !state.bag.potion },
+          { label: `Flee${keyHint('[F]')}`, onClick: combat('run'), disabled: rolling },
         ]
-      : [{ label: 'Roll to defend', onClick: combat('roll'), disabled: rolling }]
+      : [{ label: `Roll to defend${keyHint('[Enter]')}`, onClick: combat('roll'), disabled: rolling }]
+
+  useEffect(() => {
+    if (isMobile || rolling) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return
+
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return
+      }
+
+      const key = e.key.toLowerCase()
+
+      if (over) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          dispatch({ type: 'combat', move: 'finish' })
+        }
+        return
+      }
+
+      if (phase === 'attack') {
+        if (e.key === 'Enter' || e.key === ' ' || key === 'r') {
+          e.preventDefault()
+          dispatch({ type: 'combat', move: 'roll' })
+        } else if (key === 'p' && canPotion) {
+          e.preventDefault()
+          dispatch({ type: 'combat', move: 'potion' })
+        } else if (key === 'f' || e.key === 'Escape') {
+          e.preventDefault()
+          dispatch({ type: 'combat', move: 'run' })
+        }
+        return
+      }
+
+      if (e.key === 'Enter' || e.key === ' ' || key === 'r') {
+        e.preventDefault()
+        dispatch({ type: 'combat', move: 'roll' })
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isMobile, rolling, over, phase, canPotion, dispatch])
 
   return (
-    <Modal title={`${fight.boss ? "BOSS: " : ""}${fight.name}`.toUpperCase()} icon={fight.boss ? 'boss' : 'skull'} color="#e0303f" actions={actions}>
+    <Modal title={`${fight.boss ? 'BOSS: ' : ''}${fight.name}`.toUpperCase()} icon={fight.boss ? 'boss' : 'skull'} color="#e0303f" actions={actions}>
       {dice && (
         <div className="mb-2">
           <p className="mb-2 text-[8px]">{playerAttacked ? 'You attack' : 'The monster attacks'}</p>

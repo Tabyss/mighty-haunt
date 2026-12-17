@@ -8,7 +8,7 @@ import { GameDialogs } from "./components/GameDialogs";
 import { MenuScreen } from "./components/MenuScreen";
 import { StatusPanel } from "./components/StatusPanel";
 import { ZoomControls } from "./components/ZoomControls";
-import { ITEMS } from "./game/constants";
+import { ITEMS } from "./game/items";
 import { bagCount, chestItem, computeScore } from "./game/engine";
 import { getHint } from "./game/hint";
 import { randomSeed } from "./game/storage";

@@ -11,7 +11,8 @@ export enum Tile {
 
 export type Point = [x: number, y: number]
 export type Flags = Record<string, true>
-export type ItemId = 'shield' | 'boots' | 'rope' | 'lantern' | 'potion' | 'sword' | 'map'
+import type { ItemId } from './items'
+export type { ItemId }
 
 export interface DiceRoll {
   /** who attacks on this roll */

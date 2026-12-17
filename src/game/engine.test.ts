@@ -93,7 +93,7 @@ describe('bag', () => {
     const base = createGame(3)
     return { ...base, popup: null, bag, changed: { [key(base.x, base.y)]: Tile.Chest } }
   }
-  const full = { shield: 1, boots: 1, rope: 1, lantern: 1, potion: 1, sword: 0, map: 0 }
+  const full = { shield: 1, boots: 1, rope: 1, lantern: 1, potion: 1, sword: 0, map: 0, antidote: 0, whetstone: 0, hook: 0, buckler: 0, greaves: 0, flare: 0, compass: 0 }
 
   it('cannot take a chest item when the bag is full, but can after freeing a slot', () => {
     let state = reducer(onChest(full), { type: 'pickup' })

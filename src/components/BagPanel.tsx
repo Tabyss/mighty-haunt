@@ -1,9 +1,10 @@
 import type { Dispatch } from 'react'
-import { ITEMS } from '../game/constants'
-import type { Action, GameState, ItemId } from '../game/types'
+import { ITEMS, ITEM_IDS } from '../game/items'
+import type { Action, GameState } from '../game/types'
+import { PixelSprite } from './PixelSprite'
 
 export function BagPanel({ bag, cap, dispatch }: { bag: GameState['bag']; cap: number; dispatch: Dispatch<Action> }) {
-  const owned = (Object.keys(ITEMS) as ItemId[]).filter((item) => bag[item] > 0)
+  const owned = ITEM_IDS.filter((item) => bag[item] > 0)
   const count = owned.reduce((sum, item) => sum + bag[item], 0)
 
   return (
@@ -18,6 +19,7 @@ export function BagPanel({ bag, cap, dispatch }: { bag: GameState['bag']; cap: n
       <ul className="flex flex-col gap-1.5">
         {owned.map((item) => (
           <li key={item} className="flex items-center gap-1.5">
+            <PixelSprite name={item} color={ITEMS[item].color} className="size-8 shrink-0" />
             <div className="min-w-0 flex-1 text-[8px]">
               <div>
                 {ITEMS[item].name} x{bag[item]}

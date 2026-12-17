@@ -1,9 +1,11 @@
 import { BASE_BAG, BASE_MAX_HP, CHANCE_PER_LEVEL, NO_UPGRADES, SCORE, bossStats, monsterStats } from './balance'
-import { DIRECTIONS, ITEMS, MONSTERS, SIZE } from './constants'
+import { DIRECTIONS, MONSTERS } from './constants'
 import { key, parseKey, squareOf } from './coords'
+import { ITEMS, ITEM_IDS, consumeGuard, drinkPotion, itemAttack, startingBag, useItem, type ItemId } from './items'
+import { say } from './log'
 import { createRng, hash } from './random'
-import { Tile, type Action, type CombatMove, type Fight, type GameState, type ItemId, type Point, type Upgrades } from './types'
-import { dangerLevel, getWorld, isDanger } from './world'
+import { Tile, type Action, type CombatMove, type Fight, type GameState, type Point, type Upgrades } from './types'
+import { dangerLevel, getWorld } from './world'
 
 export const level = (s: GameState) => Math.min(10, 1 + Math.floor(s.xp / 3))
 
@@ -28,7 +30,7 @@ export function createGame(seed: number, upgrades: Upgrades = NO_UPGRADES): Game
     keys: {}, treasure: {},
     stats: { kills: 0, bosses: 0, chests: 0, treasures: 0 },
     result: null,
-    bag: { shield: 0, boots: 0, rope: 1, lantern: 1, potion: 1, sword: 0, map: 0 },
+    bag: startingBag(),
     log: ['You wake up in the dark. Defeat the boss, take its key, then find a door.'],
     fight: null, popup: null, flagMode: false, path: [],
   }
@@ -50,28 +52,17 @@ function roll(s: GameState, n: number) {
   return Math.floor(createRng(s.rng)() * n)
 }
 
-function say(s: GameState, message: string) {
-  s.log = [message, ...s.log].slice(0, 3)
-}
-
 function gainXp(s: GameState, amount: number) {
   const before = level(s)
   s.xp += amount
   if (level(s) > before) say(s, 'Level up! Your attack grows.')
 }
 
-function drinkPotion(s: GameState) {
-  s.bag.potion--
-  s.hp = Math.min(s.maxHp, s.hp + 4)
-  s.poison = 0
-}
-
 export const bagCount = (s: GameState) => Object.values(s.bag).reduce((sum, n) => sum + n, 0)
 
 /** A chest always holds the same item, decided by its position. */
 export function chestItem(seed: number, x: number, y: number): ItemId {
-  const ids = Object.keys(ITEMS) as ItemId[]
-  return ids[hash(seed, x, y, 77) % ids.length]
+  return ITEM_IDS[hash(seed, x, y, 77) % ITEM_IDS.length]
 }
 
 /** Take the chest item at the player's tile. If the bag is full, the chest stays where it is. */
@@ -137,9 +128,9 @@ function step(s: GameState, [dx, dy]: Point): boolean {
   if (tile === Tile.Arrow) {
     calm = false
     s.changed[id] = Tile.Floor
-    if (s.bag.shield) {
-      s.bag.shield--
-      say(s, 'Poison arrow! Your shield blocked it.')
+    const blocked = consumeGuard(s, 'arrow')
+    if (blocked) {
+      say(s, blocked)
     } else {
       s.hp -= 2
       s.poison = 3
@@ -148,9 +139,9 @@ function step(s: GameState, [dx, dy]: Point): boolean {
   } else if (tile === Tile.Spike) {
     calm = false
     s.revealed[id] = true
-    if (s.bag.boots) {
-      s.bag.boots--
-      say(s, 'Spike floor! Your iron boots protect you.')
+    const blocked = consumeGuard(s, 'spike')
+    if (blocked) {
+      say(s, blocked)
     } else {
       s.hp -= 2
       say(s, 'Spike floor! HP -2.')
@@ -160,9 +151,9 @@ function step(s: GameState, [dx, dy]: Point): boolean {
     s.revealed[id] = true
     s.marks[id] = true
     ;[s.x, s.y] = from
-    if (s.bag.rope) {
-      s.bag.rope--
-      say(s, 'Pit! Your rope saved you.')
+    const saved = consumeGuard(s, 'pit')
+    if (saved) {
+      say(s, saved)
     } else {
       s.hp -= 4
       say(s, 'Pit! You barely climb back up. HP -4.')
@@ -198,7 +189,7 @@ function step(s: GameState, [dx, dy]: Point): boolean {
   return calm && s.hp > 0
 }
 
-export const attackBonus = (s: GameState) => s.bag.sword * 2 + Math.floor(level(s) / 3) + s.perks.attack
+export const attackBonus = (s: GameState) => itemAttack(s) + Math.floor(level(s) / 3) + s.perks.attack
 
 const die6 = (s: GameState) => roll(s, 6) + 1
 
@@ -292,45 +283,6 @@ function combat(s: GameState, move: CombatMove) {
     }
   }
   s.fight = fight
-}
-
-function useItem(s: GameState, item: ItemId) {
-  if (!s.bag[item]) return
-  if (item === 'potion') {
-    drinkPotion(s)
-    say(s, 'You drink a potion.')
-  } else if (item === 'lantern') {
-    s.bag.lantern--
-    const world = getWorld(s.seed)
-    for (let dx = -2; dx <= 2; dx++)
-      for (let dy = -2; dy <= 2; dy++) {
-        const id = key(s.x + dx, s.y + dy)
-        s.seen[id] = true
-        if (isDanger(world.tile(s.x + dx, s.y + dy, s.changed))) s.revealed[id] = true
-      }
-    say(s, 'The lantern glows. Nearby traps are revealed.')
-  } else if (item === 'map') {
-    const world = getWorld(s.seed)
-    const [cx, cy] = squareOf(s.x, s.y)
-    let nearest: Point | null = null
-    let best = Infinity
-    for (let y = (cy - 1) * SIZE; y < (cy + 2) * SIZE; y++)
-      for (let x = (cx - 1) * SIZE; x < (cx + 2) * SIZE; x++) {
-        if (world.tile(x, y, s.changed) !== Tile.Chest || s.treasure[key(x, y)]) continue
-        const distance = Math.abs(x - s.x) + Math.abs(y - s.y)
-        if (distance < best) [best, nearest] = [distance, [x, y]]
-      }
-    if (!nearest) {
-      say(s, 'The map shows no chest nearby. Try it in another block.')
-      return
-    }
-    s.bag.map--
-    s.treasure[key(...nearest)] = true
-    s.seen[key(...nearest)] = true
-    say(s, 'The map marks a treasure chest nearby!')
-  } else {
-    say(s, `${ITEMS[item].name} is used automatically when needed.`)
-  }
 }
 
 function toggleMark(s: GameState, [x, y]: Point) {

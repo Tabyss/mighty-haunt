@@ -46,7 +46,8 @@ npm run build    # production build in dist/
 | Folder | Contents |
 |---|---|
 | `src/game` | game rules without React: map generator, hints, traps, combat, saving |
-| `src/render` | canvas map drawing and pixel sprites |
+| `src/game/items.ts` | **every item in one file** (rope, potion, shield...): icon, stats and behaviour per item |
+| `src/render` | canvas map drawing and 16x16 pixel sprites |
 | `src/components` | floating HUD, bag, arrows, dialogs |
 | `src/hooks` | game state, keyboard, zoom |
 
@@ -55,4 +56,5 @@ npm run build    # production build in dist/
 - Square size and load radius: `SIZE`, `LOAD_RADIUS` in `src/game/constants.ts` (the generator in `world.ts` still assumes `SIZE` = 9).
 - Bag size: `BAG_CAPACITY` in `src/game/constants.ts`.
 - Trap and monster odds: the `generate` function in `src/game/world.ts`.
-- New item: add it to `ItemId` (`types.ts`) and `ITEMS`, then its effect in `engine.ts`.
+- New item: copy one block in `src/game/items.ts`, give it a name, 16x16 icon, `use` / `guard` / `attack`, and add it at the END of `ITEMS`. Bag, chests, icons and engine pick it up automatically.
+- Sprites: all icons and map tiles are 16x16 (`X` = pixel). Use `sym([...])` to write only the left 8 columns of a symmetric sprite. `npm test` checks every sprite is 16x16.
